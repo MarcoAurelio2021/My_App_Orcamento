@@ -27,18 +27,24 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
   late TextEditingController observacoesController;
   late TextEditingController formaPagamentoController;
   late TextEditingController descontoController;
+
   final tipoServicoController = TextEditingController();
   final valorUnitarioController = TextEditingController();
   final quantidadeController = TextEditingController(text: '1');
 
   late DateTime dataSelecionada;
   late List<ItemOrcamento> itens;
+
   List<ServicoCatalogo> catalogo = [];
   List<ServicoCatalogo> sugestoes = [];
+
+  String tipoDescontoSelecionado = Orcamento.descontoTipoValor;
+  String tipoValorItemSelecionado = ItemOrcamento.tipoValorMonetario;
 
   @override
   void initState() {
     super.initState();
+
     nomeClienteController = TextEditingController(
       text: widget.orcamento.nomeCliente,
     );
@@ -55,8 +61,13 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
           ? ''
           : widget.orcamento.desconto.toStringAsFixed(2),
     );
+
     dataSelecionada = widget.orcamento.data;
-    itens = List<ItemOrcamento>.from(widget.orcamento.itens);
+    tipoDescontoSelecionado = widget.orcamento.descontoTipo;
+
+    itens = widget.orcamento.itens.map((item) => item.copyWith()).toList();
+    itens = mesclarItensDuplicados(itens);
+
     catalogo = repository.carregarCatalogo();
 
     tipoServicoController.addListener(_atualizarSugestoes);
@@ -94,17 +105,25 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     });
   }
 
+  String normalizarTipoServico(String valor) {
+    return valor.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  }
+
   double parseDoubleOpcional(String valor) {
     final texto = valor.trim();
     if (texto.isEmpty) return 0;
-    return double.tryParse(texto.replaceAll(',', '.')) ?? 0;
+
+    final numero = double.tryParse(texto.replaceAll(',', '.')) ?? 0;
+    return numero < 0 ? 0 : numero;
   }
 
   int parseIntOpcional(String valor) {
     final texto = valor.trim();
     if (texto.isEmpty) return 1;
+
     final numero = int.tryParse(texto);
     if (numero == null || numero <= 0) return 1;
+
     return numero;
   }
 
@@ -116,13 +135,136 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     return NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(valor);
   }
 
+  String get rotuloValorItem {
+    return tipoValorItemSelecionado == ItemOrcamento.tipoValorPercentual
+        ? 'Percentual (%)'
+        : 'Valor unitário';
+  }
+
+  String get dicaValorItem {
+    return tipoValorItemSelecionado == ItemOrcamento.tipoValorPercentual
+        ? 'Ex.: 10 para 10%'
+        : 'Opcional';
+  }
+
+  String get rotuloDesconto {
+    return tipoDescontoSelecionado == Orcamento.descontoTipoPercentual
+        ? 'Desconto (%)'
+        : 'Desconto';
+  }
+
   double get descontoAtual => parseDoubleOpcional(descontoController.text);
 
-  double get subtotalAtual => itens.fold(0, (soma, item) => soma + item.valor);
+  double get subtotalBaseAtual {
+    return itens
+        .where((item) => !item.isPercentual)
+        .fold(
+          0.0,
+          (soma, item) => soma + (item.precoUnitario * item.quantidade),
+        );
+  }
+
+  double calcularValorItem(ItemOrcamento item) {
+    if (item.isPercentual) {
+      return subtotalBaseAtual * (item.precoUnitario / 100) * item.quantidade;
+    }
+    return item.precoUnitario * item.quantidade;
+  }
+
+  double get subtotalAtual {
+    return itens.fold(0.0, (soma, item) => soma + calcularValorItem(item));
+  }
+
+  double get descontoCalculadoAtual {
+    if (tipoDescontoSelecionado == Orcamento.descontoTipoPercentual) {
+      return subtotalAtual * (descontoAtual / 100);
+    }
+    return descontoAtual;
+  }
 
   double get totalFinalAtual {
-    final resultado = subtotalAtual - descontoAtual;
+    final resultado = subtotalAtual - descontoCalculadoAtual;
     return resultado < 0 ? 0 : resultado;
+  }
+
+  String formatarValorEntradaItem(ItemOrcamento item) {
+    if (item.isPercentual) {
+      return '${item.precoUnitario.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(item.precoUnitario);
+  }
+
+  String formatarResumoDesconto() {
+    if (tipoDescontoSelecionado == Orcamento.descontoTipoPercentual) {
+      return '${descontoAtual.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(descontoAtual);
+  }
+
+  String formatarValorSugestao(ServicoCatalogo servico) {
+    if (servico.isPercentual) {
+      return '${servico.valorUnitario.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(servico.valorUnitario);
+  }
+
+  void atualizarOuAdicionarNoCatalogo(
+    String tipo,
+    double valor,
+    String tipoValor,
+  ) {
+    final chave = normalizarTipoServico(tipo);
+
+    final indexCatalogo = catalogo.indexWhere(
+      (s) => normalizarTipoServico(s.tipoServico) == chave,
+    );
+
+    if (indexCatalogo >= 0) {
+      final atual = catalogo[indexCatalogo];
+      catalogo[indexCatalogo] = atual.copyWith(
+        tipoServico: tipo.trim(),
+        valorUnitario: valor > 0 ? valor : atual.valorUnitario,
+        tipoValor: tipoValor,
+      );
+    } else {
+      catalogo.add(
+        ServicoCatalogo(
+          tipoServico: tipo.trim(),
+          valorUnitario: valor,
+          tipoValor: tipoValor,
+          criadoEm: DateTime.now(),
+        ),
+      );
+    }
+
+    catalogo.sort(
+      (a, b) =>
+          a.tipoServico.toLowerCase().compareTo(b.tipoServico.toLowerCase()),
+    );
+  }
+
+  List<ItemOrcamento> mesclarItensDuplicados(List<ItemOrcamento> origem) {
+    final mapa = <String, ItemOrcamento>{};
+
+    for (final item in origem) {
+      final chave = normalizarTipoServico(item.tipoServico);
+
+      if (mapa.containsKey(chave)) {
+        final existente = mapa[chave]!;
+        mapa[chave] = existente.copyWith(
+          quantidade: existente.quantidade + item.quantidade,
+          precoUnitario: item.precoUnitario > 0
+              ? item.precoUnitario
+              : existente.precoUnitario,
+          tipoValor: item.tipoValor,
+          tipoServico: item.tipoServico.trim(),
+        );
+      } else {
+        mapa[chave] = item.copyWith(tipoServico: item.tipoServico.trim());
+      }
+    }
+
+    return mapa.values.toList();
   }
 
   Future<void> selecionarData() async {
@@ -145,14 +287,17 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     final tipo = tipoServicoController.text.trim();
     final valor = parseDoubleOpcional(valorUnitarioController.text);
     final quantidade = parseIntOpcional(quantidadeController.text);
+    final tipoValor = tipoValorItemSelecionado;
 
     if (tipo.isEmpty) {
       mostrarMensagem('Preencha pelo menos o tipo de serviço.');
       return;
     }
 
+    final tipoNormalizado = normalizarTipoServico(tipo);
+
     final indexExistente = itens.indexWhere(
-      (item) => item.tipoServico.trim().toLowerCase() == tipo.toLowerCase(),
+      (item) => normalizarTipoServico(item.tipoServico) == tipoNormalizado,
     );
 
     if (indexExistente >= 0) {
@@ -162,6 +307,8 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
         itens[indexExistente] = itemExistente.copyWith(
           quantidade: itemExistente.quantidade + quantidade,
           precoUnitario: valor > 0 ? valor : itemExistente.precoUnitario,
+          tipoValor: tipoValor,
+          tipoServico: tipo,
         );
         sugestoes = [];
       });
@@ -172,37 +319,23 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
             tipoServico: tipo,
             precoUnitario: valor,
             quantidade: quantidade,
+            tipoValor: tipoValor,
           ),
         );
         sugestoes = [];
       });
     }
 
-    final indexCatalogo = catalogo.indexWhere(
-      (s) => s.tipoServico.toLowerCase() == tipo.toLowerCase(),
-    );
-
-    if (indexCatalogo >= 0) {
-      catalogo[indexCatalogo] = catalogo[indexCatalogo].copyWith(
-        valorUnitario: valor > 0
-            ? valor
-            : catalogo[indexCatalogo].valorUnitario,
-      );
-    } else {
-      catalogo.add(
-        ServicoCatalogo(
-          tipoServico: tipo,
-          valorUnitario: valor,
-          criadoEm: DateTime.now(),
-        ),
-      );
-    }
-
+    atualizarOuAdicionarNoCatalogo(tipo, valor, tipoValor);
     await repository.salvarCatalogo(catalogo);
 
     tipoServicoController.clear();
     valorUnitarioController.clear();
     quantidadeController.text = '1';
+
+    setState(() {
+      tipoValorItemSelecionado = ItemOrcamento.tipoValorMonetario;
+    });
   }
 
   Future<void> editarItemRapido(int index) async {
@@ -232,9 +365,11 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Valor unitário',
-                  hintText: 'Opcional',
+                decoration: InputDecoration(
+                  labelText: item.isPercentual
+                      ? 'Percentual (%)'
+                      : 'Valor unitário',
+                  hintText: item.isPercentual ? 'Ex.: 10 para 10%' : 'Opcional',
                 ),
               ),
               const SizedBox(height: 12),
@@ -267,8 +402,16 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
         itens[index] = item.copyWith(
           precoUnitario: novoValor,
           quantidade: novaQuantidade,
+          tipoValor: item.tipoValor,
         );
       });
+
+      atualizarOuAdicionarNoCatalogo(
+        item.tipoServico,
+        novoValor,
+        item.tipoValor,
+      );
+      await repository.salvarCatalogo(catalogo);
     }
   }
 
@@ -285,40 +428,79 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       text: item.quantidade.toString(),
     );
 
+    String tipoValorDialogo = item.tipoValor;
+
     final confirmou = await showDialog<bool>(
       context: context,
       builder: (context) {
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1F29),
           title: const Text('Editar item completo'),
-          content: SingleChildScrollView(
-            child: Column(
-              children: [
-                TextField(
-                  controller: tipoController,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipo de serviço',
-                  ),
+          content: StatefulBuilder(
+            builder: (context, setStateDialog) {
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: tipoController,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo de serviço',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: tipoValorDialogo,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo do valor',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: ItemOrcamento.tipoValorMonetario,
+                          child: Text('Valor fixo'),
+                        ),
+                        DropdownMenuItem(
+                          value: ItemOrcamento.tipoValorPercentual,
+                          child: Text('Percentual (%)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setStateDialog(() {
+                          tipoValorDialogo = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: valorController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText:
+                            tipoValorDialogo ==
+                                ItemOrcamento.tipoValorPercentual
+                            ? 'Percentual (%)'
+                            : 'Valor unitário',
+                        hintText:
+                            tipoValorDialogo ==
+                                ItemOrcamento.tipoValorPercentual
+                            ? 'Ex.: 10 para 10%'
+                            : 'Opcional',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: quantidadeDialogController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Quantidade',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: valorController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Valor unitário',
-                    hintText: 'Opcional',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: quantidadeDialogController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Quantidade'),
-                ),
-              ],
-            ),
+              );
+            },
           ),
           actions: [
             TextButton(
@@ -345,12 +527,18 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       }
 
       setState(() {
-        itens[index] = ItemOrcamento(
+        final atualizados = List<ItemOrcamento>.from(itens);
+        atualizados[index] = ItemOrcamento(
           tipoServico: novoTipo,
           precoUnitario: novoValor,
           quantidade: novaQuantidade,
+          tipoValor: tipoValorDialogo,
         );
+        itens = mesclarItensDuplicados(atualizados);
       });
+
+      atualizarOuAdicionarNoCatalogo(novoTipo, novoValor, tipoValorDialogo);
+      await repository.salvarCatalogo(catalogo);
     }
   }
 
@@ -380,6 +568,20 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
   }
 
   Future<void> salvarEdicao() async {
+    if (nomeClienteController.text.trim().isEmpty ||
+        enderecoController.text.trim().isEmpty ||
+        tecnicoController.text.trim().isEmpty) {
+      mostrarMensagem('Preencha nome do cliente, endereço e técnico.');
+      return;
+    }
+
+    if (itens.isEmpty) {
+      mostrarMensagem('Adicione pelo menos um item antes de salvar.');
+      return;
+    }
+
+    final itensTratados = mesclarItensDuplicados(itens);
+
     final atualizado = widget.orcamento.copyWith(
       nomeCliente: nomeClienteController.text.trim(),
       endereco: enderecoController.text.trim(),
@@ -388,7 +590,8 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
       desconto: descontoAtual,
-      itens: List<ItemOrcamento>.from(itens),
+      descontoTipo: tipoDescontoSelecionado,
+      itens: itensTratados.map((item) => item.copyWith()).toList(),
     );
 
     await repository.salvarOrcamento(atualizado);
@@ -408,10 +611,12 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
       desconto: descontoAtual,
-      itens: List<ItemOrcamento>.from(itens),
+      descontoTipo: tipoDescontoSelecionado,
+      itens: itens.map((item) => item.copyWith()).toList(),
     );
 
     final bytes = await PdfService.gerarPdf(orcamentoAtual);
+
     if (!mounted) return;
 
     await Navigator.of(context).push(
@@ -433,10 +638,12 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
       desconto: descontoAtual,
-      itens: List<ItemOrcamento>.from(itens),
+      descontoTipo: tipoDescontoSelecionado,
+      itens: itens.map((item) => item.copyWith()).toList(),
     );
 
     final arquivo = await PdfService.salvarPdfNoDispositivo(orcamentoAtual);
+
     await Share.shareXFiles(
       [XFile(arquivo.path)],
       text: 'Segue o orçamento em PDF.',
@@ -450,6 +657,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       valorUnitarioController.text = servico.valorUnitario == 0
           ? ''
           : servico.valorUnitario.toStringAsFixed(2);
+      tipoValorItemSelecionado = servico.tipoValor;
       sugestoes = [];
     });
   }
@@ -495,13 +703,37 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
             decoration: const InputDecoration(labelText: 'Forma de pagamento'),
           ),
           const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: tipoDescontoSelecionado,
+            decoration: const InputDecoration(labelText: 'Tipo do desconto'),
+            items: const [
+              DropdownMenuItem(
+                value: Orcamento.descontoTipoValor,
+                child: Text('Valor fixo'),
+              ),
+              DropdownMenuItem(
+                value: Orcamento.descontoTipoPercentual,
+                child: Text('Percentual (%)'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                tipoDescontoSelecionado = value;
+              });
+            },
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: descontoController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Desconto',
-              hintText: 'Opcional',
+            decoration: InputDecoration(
+              labelText: rotuloDesconto,
+              hintText:
+                  tipoDescontoSelecionado == Orcamento.descontoTipoPercentual
+                  ? 'Ex.: 10 para 10%'
+                  : 'Opcional',
             ),
           ),
           const SizedBox(height: 12),
@@ -535,7 +767,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                 children: sugestoes.map((servico) {
                   return ListTile(
                     title: Text(servico.tipoServico),
-                    subtitle: Text(formatarMoeda(servico.valorUnitario)),
+                    subtitle: Text(formatarValorSugestao(servico)),
                     onTap: () => selecionarSugestao(servico),
                   );
                 }).toList(),
@@ -543,12 +775,35 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
             ),
           ],
           const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: tipoValorItemSelecionado,
+            decoration: const InputDecoration(
+              labelText: 'Tipo do valor do item',
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: ItemOrcamento.tipoValorMonetario,
+                child: Text('Valor fixo'),
+              ),
+              DropdownMenuItem(
+                value: ItemOrcamento.tipoValorPercentual,
+                child: Text('Percentual (%)'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                tipoValorItemSelecionado = value;
+              });
+            },
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: valorUnitarioController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Valor unitário',
-              hintText: 'Opcional',
+            decoration: InputDecoration(
+              labelText: rotuloValorItem,
+              hintText: dicaValorItem,
             ),
           ),
           const SizedBox(height: 12),
@@ -578,17 +833,18 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                   child: DataTable(
                     columns: const [
                       DataColumn(label: Text('Tipo de serviço')),
-                      DataColumn(label: Text('Preço unitário')),
+                      DataColumn(label: Text('Valor/percentual')),
                       DataColumn(label: Text('Qtd')),
                       DataColumn(label: Text('Valor')),
                       DataColumn(label: Text('Ações')),
                     ],
                     rows: List.generate(itens.length, (index) {
                       final item = itens[index];
+
                       return DataRow(
                         cells: [
                           DataCell(Text(item.tipoServico)),
-                          DataCell(Text(formatarMoeda(item.precoUnitario))),
+                          DataCell(Text(formatarValorEntradaItem(item))),
                           DataCell(
                             Row(
                               children: [
@@ -604,7 +860,9 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                               ],
                             ),
                           ),
-                          DataCell(Text(formatarMoeda(item.valor))),
+                          DataCell(
+                            Text(formatarMoeda(calcularValorItem(item))),
+                          ),
                           DataCell(
                             Row(
                               children: [
@@ -643,7 +901,9 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
               children: [
                 Text('Subtotal: ${formatarMoeda(subtotalAtual)}'),
                 const SizedBox(height: 4),
-                Text('Desconto: ${formatarMoeda(descontoAtual)}'),
+                Text(
+                  'Desconto aplicado: ${formatarMoeda(descontoCalculadoAtual)} (${formatarResumoDesconto()})',
+                ),
                 const SizedBox(height: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(

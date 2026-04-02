@@ -33,6 +33,8 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   bool orcamentoEmAndamento = false;
   int numeroAtualOrcamento = 1;
   String? orcamentoIdEmEdicao;
+  String tipoDescontoSelecionado = Orcamento.descontoTipoValor;
+  String tipoValorItemSelecionado = ItemOrcamento.tipoValorMonetario;
 
   @override
   void initState() {
@@ -56,10 +58,16 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   }
 
   Future<void> carregarDados() async {
+    final catalogoCarregado = repository.carregarCatalogo();
+    final tecnicoPadrao = repository.carregarTecnicoPadrao();
+    final proximoNumero = repository.obterProximoNumeroOrcamento();
+
+    if (!mounted) return;
+
     setState(() {
-      catalogo = repository.carregarCatalogo();
-      tecnicoController.text = repository.carregarTecnicoPadrao();
-      numeroAtualOrcamento = repository.obterProximoNumeroOrcamento();
+      catalogo = catalogoCarregado;
+      tecnicoController.text = tecnicoPadrao;
+      numeroAtualOrcamento = proximoNumero;
     });
   }
 
@@ -81,10 +89,16 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     });
   }
 
+  String normalizarTipoServico(String valor) {
+    return valor.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+  }
+
   double parseDoubleOpcional(String valor) {
     final texto = valor.trim();
     if (texto.isEmpty) return 0;
-    return double.tryParse(texto.replaceAll(',', '.')) ?? 0;
+
+    final numero = double.tryParse(texto.replaceAll(',', '.')) ?? 0;
+    return numero < 0 ? 0 : numero;
   }
 
   int parseIntOpcional(String valor) {
@@ -93,6 +107,113 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final numero = int.tryParse(texto);
     if (numero == null || numero <= 0) return 1;
     return numero;
+  }
+
+  String get rotuloValorItem {
+    return tipoValorItemSelecionado == ItemOrcamento.tipoValorPercentual
+        ? 'Percentual (%)'
+        : 'Valor unitário';
+  }
+
+  String get dicaValorItem {
+    return tipoValorItemSelecionado == ItemOrcamento.tipoValorPercentual
+        ? 'Ex.: 10 para 10%'
+        : 'Opcional';
+  }
+
+  String get rotuloDesconto {
+    return tipoDescontoSelecionado == Orcamento.descontoTipoPercentual
+        ? 'Desconto (%)'
+        : 'Desconto';
+  }
+
+  double get subtotalBaseAtual => itens
+      .where((item) => !item.isPercentual)
+      .fold(0, (soma, item) => soma + (item.precoUnitario * item.quantidade));
+
+  double calcularValorItem(ItemOrcamento item) {
+    if (item.isPercentual) {
+      return subtotalBaseAtual * (item.precoUnitario / 100) * item.quantidade;
+    }
+    return item.precoUnitario * item.quantidade;
+  }
+
+  String formatarValorEntradaItem(ItemOrcamento item) {
+    if (item.isPercentual) {
+      return '${item.precoUnitario.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(item.precoUnitario);
+  }
+
+  String formatarResumoDesconto() {
+    if (tipoDescontoSelecionado == Orcamento.descontoTipoPercentual) {
+      return '${descontoAtual.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(descontoAtual);
+  }
+
+  double get descontoCalculadoAtual {
+    if (tipoDescontoSelecionado == Orcamento.descontoTipoPercentual) {
+      return subtotalAtual * (descontoAtual / 100);
+    }
+    return descontoAtual;
+  }
+
+  void atualizarOuAdicionarNoCatalogo(
+    String tipo,
+    double valor,
+    String tipoValor,
+  ) {
+    final chave = normalizarTipoServico(tipo);
+    final indexCatalogo = catalogo.indexWhere(
+      (s) => normalizarTipoServico(s.tipoServico) == chave,
+    );
+
+    if (indexCatalogo >= 0) {
+      final atual = catalogo[indexCatalogo];
+      catalogo[indexCatalogo] = atual.copyWith(
+        tipoServico: tipo.trim(),
+        valorUnitario: valor > 0 ? valor : atual.valorUnitario,
+        tipoValor: tipoValor,
+      );
+    } else {
+      catalogo.add(
+        ServicoCatalogo(
+          tipoServico: tipo.trim(),
+          valorUnitario: valor,
+          tipoValor: tipoValor,
+          criadoEm: DateTime.now(),
+        ),
+      );
+    }
+
+    catalogo.sort(
+      (a, b) =>
+          a.tipoServico.toLowerCase().compareTo(b.tipoServico.toLowerCase()),
+    );
+  }
+
+  List<ItemOrcamento> mesclarItensDuplicados(List<ItemOrcamento> origem) {
+    final mapa = <String, ItemOrcamento>{};
+
+    for (final item in origem) {
+      final chave = normalizarTipoServico(item.tipoServico);
+
+      if (mapa.containsKey(chave)) {
+        final existente = mapa[chave]!;
+        mapa[chave] = existente.copyWith(
+          quantidade: existente.quantidade + item.quantidade,
+          precoUnitario: item.precoUnitario > 0
+              ? item.precoUnitario
+              : existente.precoUnitario,
+          tipoValor: item.tipoValor,
+        );
+      } else {
+        mapa[chave] = item.copyWith(tipoServico: item.tipoServico.trim());
+      }
+    }
+
+    return mapa.values.toList();
   }
 
   String formatarMoeda(double valor) {
@@ -157,14 +278,17 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final tipo = tipoServicoController.text.trim();
     final valor = parseDoubleOpcional(valorUnitarioController.text);
     final quantidade = parseIntOpcional(quantidadeController.text);
+    final tipoValor = tipoValorItemSelecionado;
 
     if (tipo.isEmpty) {
       mostrarMensagem('Preencha pelo menos o tipo de serviço.');
       return;
     }
 
+    final tipoNormalizado = normalizarTipoServico(tipo);
+
     final indexExistente = itens.indexWhere(
-      (item) => item.tipoServico.trim().toLowerCase() == tipo.toLowerCase(),
+      (item) => normalizarTipoServico(item.tipoServico) == tipoNormalizado,
     );
 
     if (indexExistente >= 0) {
@@ -174,6 +298,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         itens[indexExistente] = itemExistente.copyWith(
           quantidade: itemExistente.quantidade + quantidade,
           precoUnitario: valor > 0 ? valor : itemExistente.precoUnitario,
+          tipoValor: tipoValor,
         );
         sugestoes = [];
       });
@@ -182,6 +307,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         tipoServico: tipo,
         precoUnitario: valor,
         quantidade: quantidade,
+        tipoValor: tipoValor,
       );
 
       setState(() {
@@ -190,31 +316,14 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       });
     }
 
-    final indexCatalogo = catalogo.indexWhere(
-      (s) => s.tipoServico.toLowerCase() == tipo.toLowerCase(),
-    );
-
-    if (indexCatalogo >= 0) {
-      catalogo[indexCatalogo] = catalogo[indexCatalogo].copyWith(
-        valorUnitario: valor > 0
-            ? valor
-            : catalogo[indexCatalogo].valorUnitario,
-      );
-    } else {
-      catalogo.add(
-        ServicoCatalogo(
-          tipoServico: tipo,
-          valorUnitario: valor,
-          criadoEm: DateTime.now(),
-        ),
-      );
-    }
+    atualizarOuAdicionarNoCatalogo(tipo, valor, tipoValor);
 
     await repository.salvarCatalogo(catalogo);
 
     tipoServicoController.clear();
     valorUnitarioController.clear();
     quantidadeController.text = '1';
+    tipoValorItemSelecionado = ItemOrcamento.tipoValorMonetario;
   }
 
   void removerItem(int index) {
@@ -253,6 +362,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final quantidadeDialogController = TextEditingController(
       text: item.quantidade.toString(),
     );
+    String tipoValorDialogo = item.tipoValor;
 
     final confirmou = await showDialog<bool>(
       context: context,
@@ -269,9 +379,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Valor unitário',
-                  hintText: 'Opcional',
+                decoration: InputDecoration(
+                  labelText: item.isPercentual
+                      ? 'Percentual (%)'
+                      : 'Valor unitário',
+                  hintText: item.isPercentual ? 'Ex.: 10 para 10%' : 'Opcional',
                 ),
               ),
               const SizedBox(height: 12),
@@ -304,8 +416,16 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         itens[index] = item.copyWith(
           precoUnitario: novoValor,
           quantidade: novaQuantidade,
+          tipoValor: item.tipoValor,
         );
       });
+
+      atualizarOuAdicionarNoCatalogo(
+        item.tipoServico,
+        novoValor,
+        item.tipoValor,
+      );
+      await repository.salvarCatalogo(catalogo);
     }
   }
 
@@ -321,6 +441,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     final quantidadeDialogController = TextEditingController(
       text: item.quantidade.toString(),
     );
+    String tipoValorDialogo = item.tipoValor;
 
     final confirmou = await showDialog<bool>(
       context: context,
@@ -328,34 +449,71 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1F29),
           title: const Text('Editar item completo'),
-          content: SingleChildScrollView(
-            child: Column(
-              children: [
-                TextField(
-                  controller: tipoController,
-                  decoration: const InputDecoration(
-                    labelText: 'Tipo de serviço',
-                  ),
+          content: StatefulBuilder(
+            builder: (context, setStateDialog) {
+              return SingleChildScrollView(
+                child: Column(
+                  children: [
+                    TextField(
+                      controller: tipoController,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo de serviço',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: tipoValorDialogo,
+                      items: const [
+                        DropdownMenuItem(
+                          value: ItemOrcamento.tipoValorMonetario,
+                          child: Text('Valor fixo'),
+                        ),
+                        DropdownMenuItem(
+                          value: ItemOrcamento.tipoValorPercentual,
+                          child: Text('Percentual (%)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setStateDialog(() {
+                          tipoValorDialogo = value;
+                        });
+                      },
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo do valor',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: valorController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText:
+                            tipoValorDialogo ==
+                                ItemOrcamento.tipoValorPercentual
+                            ? 'Percentual (%)'
+                            : 'Valor unitário',
+                        hintText:
+                            tipoValorDialogo ==
+                                ItemOrcamento.tipoValorPercentual
+                            ? 'Ex.: 10 para 10%'
+                            : 'Opcional',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: quantidadeDialogController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Quantidade',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: valorController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Valor unitário',
-                    hintText: 'Opcional',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: quantidadeDialogController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Quantidade'),
-                ),
-              ],
-            ),
+              );
+            },
           ),
           actions: [
             TextButton(
@@ -382,12 +540,18 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       }
 
       setState(() {
-        itens[index] = ItemOrcamento(
+        final atualizados = List<ItemOrcamento>.from(itens);
+        atualizados[index] = ItemOrcamento(
           tipoServico: novoTipo,
           precoUnitario: novoValor,
           quantidade: novaQuantidade,
+          tipoValor: tipoValorDialogo,
         );
+        itens = mesclarItensDuplicados(atualizados);
       });
+
+      atualizarOuAdicionarNoCatalogo(novoTipo, novoValor, tipoValorDialogo);
+      await repository.salvarCatalogo(catalogo);
     }
   }
 
@@ -404,6 +568,8 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       return;
     }
 
+    itens = mesclarItensDuplicados(itens);
+
     final bool editando = orcamentoIdEmEdicao != null;
 
     final orcamento = Orcamento(
@@ -418,6 +584,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
       desconto: descontoAtual,
+      descontoTipo: tipoDescontoSelecionado,
       itens: List<ItemOrcamento>.from(itens),
     );
 
@@ -469,9 +636,12 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
   }
 
   void cancelarOrcamento({bool recarregarNumero = false}) {
+    final tecnicoPadrao = repository.carregarTecnicoPadrao();
+
     setState(() {
       nomeClienteController.clear();
       enderecoController.clear();
+      tecnicoController.text = tecnicoPadrao;
       tipoServicoController.clear();
       valorUnitarioController.clear();
       quantidadeController.text = '1';
@@ -489,10 +659,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
     });
   }
 
-  double get subtotalAtual => itens.fold(0, (soma, item) => soma + item.valor);
+  double get subtotalAtual =>
+      itens.fold(0, (soma, item) => soma + calcularValorItem(item));
 
   double get totalFinalAtual {
-    final resultado = subtotalAtual - descontoAtual;
+    final resultado = subtotalAtual - descontoCalculadoAtual;
     return resultado < 0 ? 0 : resultado;
   }
 
@@ -506,6 +677,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       valorUnitarioController.text = servico.valorUnitario == 0
           ? ''
           : servico.valorUnitario.toStringAsFixed(2);
+      tipoValorItemSelecionado = servico.tipoValor;
       sugestoes = [];
     });
   }
@@ -586,6 +758,31 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: tipoDescontoSelecionado,
+                    decoration: const InputDecoration(
+                      labelText: 'Tipo do desconto',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: Orcamento.descontoTipoValor,
+                        child: Text('Valor fixo'),
+                      ),
+                      DropdownMenuItem(
+                        value: Orcamento.descontoTipoPercentual,
+                        child: Text('Percentual (%)'),
+                      ),
+                    ],
+                    onChanged: (orcamentoEmAndamento || podeEditarCabecalho)
+                        ? (value) {
+                            if (value == null) return;
+                            setState(() {
+                              tipoDescontoSelecionado = value;
+                            });
+                          }
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: descontoController,
                     keyboardType: const TextInputType.numberWithOptions(
@@ -593,9 +790,13 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     ),
                     enabled: orcamentoEmAndamento || podeEditarCabecalho,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      labelText: 'Desconto',
-                      hintText: 'Opcional',
+                    decoration: InputDecoration(
+                      labelText: rotuloDesconto,
+                      hintText:
+                          tipoDescontoSelecionado ==
+                              Orcamento.descontoTipoPercentual
+                          ? 'Ex.: 10 para 10%'
+                          : 'Opcional',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -661,7 +862,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                           return ListTile(
                             title: Text(servico.tipoServico),
                             subtitle: Text(
-                              formatarMoeda(servico.valorUnitario),
+                              servico.isPercentual
+                                  ? '${servico.valorUnitario.toStringAsFixed(2)}%'
+                                  : formatarMoeda(servico.valorUnitario),
                             ),
                             onTap: () => selecionarSugestao(servico),
                           );
@@ -670,15 +873,40 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     ),
                   ],
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: tipoValorItemSelecionado,
+                    decoration: const InputDecoration(
+                      labelText: 'Tipo do valor do item',
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                        value: ItemOrcamento.tipoValorMonetario,
+                        child: Text('Valor fixo'),
+                      ),
+                      DropdownMenuItem(
+                        value: ItemOrcamento.tipoValorPercentual,
+                        child: Text('Percentual (%)'),
+                      ),
+                    ],
+                    onChanged: itensLiberados
+                        ? (value) {
+                            if (value == null) return;
+                            setState(() {
+                              tipoValorItemSelecionado = value;
+                            });
+                          }
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: valorUnitarioController,
                     enabled: itensLiberados,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Valor unitário',
-                      hintText: 'Opcional',
+                    decoration: InputDecoration(
+                      labelText: rotuloValorItem,
+                      hintText: dicaValorItem,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -709,7 +937,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                           child: DataTable(
                             columns: const [
                               DataColumn(label: Text('Tipo de serviço')),
-                              DataColumn(label: Text('Preço unitário')),
+                              DataColumn(label: Text('Valor/percentual')),
                               DataColumn(label: Text('Qtd')),
                               DataColumn(label: Text('Valor')),
                               DataColumn(label: Text('Ações')),
@@ -720,7 +948,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                                 cells: [
                                   DataCell(Text(item.tipoServico)),
                                   DataCell(
-                                    Text(formatarMoeda(item.precoUnitario)),
+                                    Text(formatarValorEntradaItem(item)),
                                   ),
                                   DataCell(
                                     Row(
@@ -739,7 +967,11 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                                       ],
                                     ),
                                   ),
-                                  DataCell(Text(formatarMoeda(item.valor))),
+                                  DataCell(
+                                    Text(
+                                      formatarMoeda(calcularValorItem(item)),
+                                    ),
+                                  ),
                                   DataCell(
                                     Row(
                                       children: [
@@ -780,7 +1012,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                       children: [
                         Text('Subtotal: ${formatarMoeda(subtotalAtual)}'),
                         const SizedBox(height: 4),
-                        Text('Desconto: ${formatarMoeda(descontoAtual)}'),
+                        Text(
+                          'Desconto aplicado: ${formatarMoeda(descontoCalculadoAtual)} (${formatarResumoDesconto()})',
+                        ),
                         const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(

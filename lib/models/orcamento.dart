@@ -1,6 +1,9 @@
 import 'item_orcamento.dart';
 
 class Orcamento {
+  static const String descontoTipoValor = 'valor';
+  static const String descontoTipoPercentual = 'percentual';
+
   final String id;
   final int numero;
   final String nomeCliente;
@@ -10,6 +13,7 @@ class Orcamento {
   final String observacoes;
   final String formaPagamento;
   final double desconto;
+  final String descontoTipo;
   final List<ItemOrcamento> itens;
 
   Orcamento({
@@ -22,13 +26,30 @@ class Orcamento {
     required this.observacoes,
     required this.formaPagamento,
     required this.desconto,
+    this.descontoTipo = descontoTipoValor,
     required this.itens,
   });
 
-  double get subtotal => itens.fold(0, (soma, item) => soma + item.valor);
+  double get subtotalBase => itens
+      .where((item) => !item.isPercentual)
+      .fold(0, (soma, item) => soma + item.valorSobreBase(0));
+
+  double calcularValorItem(ItemOrcamento item) {
+    return item.valorSobreBase(subtotalBase);
+  }
+
+  double get subtotal =>
+      itens.fold(0, (soma, item) => soma + calcularValorItem(item));
+
+  double get descontoCalculado {
+    if (descontoTipo == descontoTipoPercentual) {
+      return subtotal * (desconto / 100);
+    }
+    return desconto;
+  }
 
   double get total {
-    final resultado = subtotal - desconto;
+    final resultado = subtotal - descontoCalculado;
     return resultado < 0 ? 0 : resultado;
   }
 
@@ -43,6 +64,7 @@ class Orcamento {
       'observacoes': observacoes,
       'formaPagamento': formaPagamento,
       'desconto': desconto,
+      'descontoTipo': descontoTipo,
       'itens': itens.map((e) => e.toMap()).toList(),
     };
   }
@@ -58,6 +80,9 @@ class Orcamento {
       observacoes: map['observacoes'] ?? '',
       formaPagamento: map['formaPagamento'] ?? '',
       desconto: (map['desconto'] ?? 0).toDouble(),
+      descontoTipo: map['descontoTipo'] == descontoTipoPercentual
+          ? descontoTipoPercentual
+          : descontoTipoValor,
       itens: (map['itens'] as List<dynamic>? ?? [])
           .map((e) => ItemOrcamento.fromMap(Map<String, dynamic>.from(e)))
           .toList(),
@@ -74,6 +99,7 @@ class Orcamento {
     String? observacoes,
     String? formaPagamento,
     double? desconto,
+    String? descontoTipo,
     List<ItemOrcamento>? itens,
   }) {
     return Orcamento(
@@ -86,6 +112,7 @@ class Orcamento {
       observacoes: observacoes ?? this.observacoes,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       desconto: desconto ?? this.desconto,
+      descontoTipo: descontoTipo ?? this.descontoTipo,
       itens: itens ?? this.itens,
     );
   }

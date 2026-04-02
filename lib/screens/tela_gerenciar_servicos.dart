@@ -18,6 +18,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
 
   List<ServicoCatalogo> servicos = [];
   ServicoCatalogo? servicoEmEdicao;
+  String tipoValorSelecionado = 'valor';
 
   @override
   void initState() {
@@ -46,6 +47,13 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
     return NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(valor);
   }
 
+  String formatarValorCatalogo(ServicoCatalogo servico) {
+    if (servico.isPercentual) {
+      return '${servico.valorUnitario.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(servico.valorUnitario);
+  }
+
   Future<void> salvarServico() async {
     final nome = nomeController.text.trim();
     final valor = parseDouble(valorController.text);
@@ -69,6 +77,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
       ServicoCatalogo(
         tipoServico: nome,
         valorUnitario: valor,
+        tipoValor: tipoValorSelecionado,
         criadoEm: servicoEmEdicao?.criadoEm ?? DateTime.now(),
       ),
     );
@@ -88,6 +97,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
       servicoEmEdicao = servico;
       nomeController.text = servico.tipoServico;
       valorController.text = servico.valorUnitario.toStringAsFixed(2);
+      tipoValorSelecionado = servico.tipoValor;
     });
   }
 
@@ -125,6 +135,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
       nomeController.clear();
       valorController.clear();
       servicoEmEdicao = null;
+      tipoValorSelecionado = 'valor';
     });
   }
 
@@ -153,13 +164,41 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: tipoValorSelecionado,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo do valor',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'valor',
+                          child: Text('Valor fixo'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'percentual',
+                          child: Text('Percentual (%)'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() {
+                          tipoValorSelecionado = value;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
                     TextField(
                       controller: valorController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Valor unitário',
+                      decoration: InputDecoration(
+                        labelText: tipoValorSelecionado == 'percentual'
+                            ? 'Percentual (%)'
+                            : 'Valor unitário',
+                        hintText: tipoValorSelecionado == 'percentual'
+                            ? 'Ex.: 10 para 10%'
+                            : null,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -213,9 +252,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
                           margin: const EdgeInsets.only(bottom: 12),
                           child: ListTile(
                             title: Text(servico.tipoServico),
-                            subtitle: Text(
-                              formatarMoeda(servico.valorUnitario),
-                            ),
+                            subtitle: Text(formatarValorCatalogo(servico)),
                             trailing: Wrap(
                               spacing: 4,
                               children: [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../models/item_orcamento.dart';
 import '../models/orcamento.dart';
 import '../repositories/app_repository.dart';
 import '../services/pdf_service.dart';
@@ -45,6 +46,20 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
 
   String formatarMoeda(double valor) {
     return NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(valor);
+  }
+
+  String formatarValorEntradaItem(ItemOrcamento item) {
+    if (item.isPercentual) {
+      return '${item.precoUnitario.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(item.precoUnitario);
+  }
+
+  String formatarResumoDesconto(Orcamento orcamento) {
+    if (orcamento.descontoTipo == Orcamento.descontoTipoPercentual) {
+      return '${orcamento.desconto.toStringAsFixed(2)}%';
+    }
+    return formatarMoeda(orcamento.desconto);
   }
 
   List<Orcamento> get orcamentosFiltrados {
@@ -131,7 +146,9 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
     buffer.writeln(
       'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
     );
-    buffer.writeln('Desconto: ${formatarMoeda(orcamento.desconto)}');
+    buffer.writeln(
+      'Desconto: ${formatarMoeda(orcamento.descontoCalculado)} (${formatarResumoDesconto(orcamento)})',
+    );
 
     if (orcamento.observacoes.trim().isNotEmpty) {
       buffer.writeln('Observações: ${orcamento.observacoes}');
@@ -141,7 +158,7 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
 
     for (final item in orcamento.itens) {
       buffer.writeln(
-        '- ${item.tipoServico} | ${formatarMoeda(item.precoUnitario)} | ${item.quantidade} | ${formatarMoeda(item.valor)}',
+        '- ${item.tipoServico} | ${formatarValorEntradaItem(item)} | ${item.quantidade} | ${formatarMoeda(orcamento.calcularValorItem(item))}',
       );
     }
 
@@ -209,7 +226,7 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                             'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
                           ),
                           Text(
-                            'Desconto: ${formatarMoeda(orcamento.desconto)}',
+                            'Desconto: ${formatarMoeda(orcamento.descontoCalculado)} (${formatarResumoDesconto(orcamento)})',
                           ),
                           if (orcamento.observacoes.trim().isNotEmpty)
                             Text('Observações: ${orcamento.observacoes}'),
@@ -222,7 +239,7 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                               child: DataTable(
                                 columns: const [
                                   DataColumn(label: Text('Tipo de serviço')),
-                                  DataColumn(label: Text('Preço unitário')),
+                                  DataColumn(label: Text('Valor/percentual')),
                                   DataColumn(label: Text('Qtd')),
                                   DataColumn(label: Text('Valor')),
                                 ],
@@ -231,12 +248,18 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                                     cells: [
                                       DataCell(Text(item.tipoServico)),
                                       DataCell(
-                                        Text(formatarMoeda(item.precoUnitario)),
+                                        Text(formatarValorEntradaItem(item)),
                                       ),
                                       DataCell(
                                         Text(item.quantidade.toString()),
                                       ),
-                                      DataCell(Text(formatarMoeda(item.valor))),
+                                      DataCell(
+                                        Text(
+                                          formatarMoeda(
+                                            orcamento.calcularValorItem(item),
+                                          ),
+                                        ),
+                                      ),
                                     ],
                                   );
                                 }).toList(),
@@ -252,7 +275,7 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                                   'Subtotal: ${formatarMoeda(orcamento.subtotal)}',
                                 ),
                                 Text(
-                                  'Desconto: ${formatarMoeda(orcamento.desconto)}',
+                                  'Desconto: ${formatarMoeda(orcamento.descontoCalculado)} (${formatarResumoDesconto(orcamento)})',
                                 ),
                                 Text(
                                   'Total final: ${formatarMoeda(orcamento.total)}',
