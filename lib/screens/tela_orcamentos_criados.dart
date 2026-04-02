@@ -1,0 +1,343 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../models/orcamento.dart';
+import '../repositories/app_repository.dart';
+import '../services/pdf_service.dart';
+import 'tela_editar_orcamento.dart';
+import 'tela_preview_pdf.dart';
+
+class TelaOrcamentosCriados extends StatefulWidget {
+  const TelaOrcamentosCriados({super.key});
+
+  @override
+  State<TelaOrcamentosCriados> createState() => _TelaOrcamentosCriadosState();
+}
+
+class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
+  final AppRepository repository = AppRepository();
+  final TextEditingController pesquisaController = TextEditingController();
+
+  List<Orcamento> orcamentos = [];
+
+  @override
+  void initState() {
+    super.initState();
+    carregarDados();
+  }
+
+  @override
+  void dispose() {
+    pesquisaController.dispose();
+    super.dispose();
+  }
+
+  void carregarDados() {
+    setState(() {
+      orcamentos = repository.carregarOrcamentos();
+    });
+  }
+
+  String formatarData(DateTime data) {
+    return DateFormat('dd/MM/yyyy').format(data);
+  }
+
+  String formatarMoeda(double valor) {
+    return NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(valor);
+  }
+
+  List<Orcamento> get orcamentosFiltrados {
+    final termo = pesquisaController.text.trim().toLowerCase();
+
+    if (termo.isEmpty) return orcamentos;
+
+    return orcamentos.where((orcamento) {
+      final numero = orcamento.numero.toString();
+      final cliente = orcamento.nomeCliente.toLowerCase();
+      final data = formatarData(orcamento.data).toLowerCase();
+
+      return numero.contains(termo) ||
+          cliente.contains(termo) ||
+          data.contains(termo);
+    }).toList();
+  }
+
+  Future<void> excluirOrcamento(String id) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1F29),
+          title: const Text('Excluir orçamento'),
+          content: const Text('Deseja realmente excluir este orçamento?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Excluir'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmar != true) return;
+
+    await repository.excluirOrcamento(id);
+    carregarDados();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Orçamento excluído.')));
+  }
+
+  Future<void> visualizarPdf(Orcamento orcamento) async {
+    final bytes = await PdfService.gerarPdf(orcamento);
+
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TelaPreviewPdf(
+          bytes: bytes,
+          titulo: 'Orçamento ${orcamento.nomeCliente}',
+        ),
+      ),
+    );
+  }
+
+  Future<void> compartilharPdf(Orcamento orcamento) async {
+    final arquivo = await PdfService.salvarPdfNoDispositivo(orcamento);
+
+    await Share.shareXFiles(
+      [XFile(arquivo.path)],
+      text: 'Segue o orçamento em PDF.',
+      subject: 'Orçamento ${orcamento.nomeCliente}',
+    );
+  }
+
+  void compartilharTexto(Orcamento orcamento) {
+    final buffer = StringBuffer();
+
+    buffer.writeln('*ORÇAMENTO Nº ${orcamento.numero}*');
+    buffer.writeln('Cliente: ${orcamento.nomeCliente}');
+    buffer.writeln('Endereço: ${orcamento.endereco}');
+    buffer.writeln('Data: ${formatarData(orcamento.data)}');
+    buffer.writeln('Técnico: ${orcamento.tecnico}');
+    buffer.writeln(
+      'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
+    );
+
+    if (orcamento.observacoes.trim().isNotEmpty) {
+      buffer.writeln('Observações: ${orcamento.observacoes}');
+    }
+
+    buffer.writeln();
+
+    for (final item in orcamento.itens) {
+      buffer.writeln(
+        '- ${item.tipoServico} | ${formatarMoeda(item.precoUnitario)} | ${item.quantidade} | ${formatarMoeda(item.valor)}',
+      );
+    }
+
+    buffer.writeln();
+    buffer.writeln('Total: ${formatarMoeda(orcamento.total)}');
+
+    Share.share(buffer.toString());
+  }
+
+  Future<void> editarOrcamento(Orcamento orcamento) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TelaEditarOrcamento(orcamento: orcamento),
+      ),
+    );
+
+    carregarDados();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      drawer: const _AppDrawerCriados(),
+      appBar: AppBar(title: const Text('Orçamentos criados')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            controller: pesquisaController,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Pesquisar por número, cliente ou data',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (orcamentosFiltrados.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(child: Text('Nenhum orçamento encontrado.')),
+            )
+          else
+            ...orcamentosFiltrados.map((orcamento) {
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ExpansionTile(
+                  title: Text(
+                    '${orcamento.numero.toString().padLeft(4, '0')} - ${orcamento.nomeCliente}',
+                  ),
+                  subtitle: Text(
+                    '${formatarData(orcamento.data)} • ${formatarMoeda(orcamento.total)}',
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Endereço: ${orcamento.endereco}'),
+                          Text('Técnico: ${orcamento.tecnico}'),
+                          Text('Data: ${formatarData(orcamento.data)}'),
+                          Text(
+                            'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
+                          ),
+                          if (orcamento.observacoes.trim().isNotEmpty)
+                            Text('Observações: ${orcamento.observacoes}'),
+                          const SizedBox(height: 12),
+                          if (orcamento.itens.isEmpty)
+                            const Text('Nenhum item neste orçamento.')
+                          else
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: DataTable(
+                                columns: const [
+                                  DataColumn(label: Text('Tipo de serviço')),
+                                  DataColumn(label: Text('Preço unitário')),
+                                  DataColumn(label: Text('Qtd')),
+                                  DataColumn(label: Text('Valor')),
+                                ],
+                                rows: orcamento.itens.map((item) {
+                                  return DataRow(
+                                    cells: [
+                                      DataCell(Text(item.tipoServico)),
+                                      DataCell(
+                                        Text(formatarMoeda(item.precoUnitario)),
+                                      ),
+                                      DataCell(
+                                        Text(item.quantidade.toString()),
+                                      ),
+                                      DataCell(Text(formatarMoeda(item.valor))),
+                                    ],
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'Total: ${formatarMoeda(orcamento.total)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: () => editarOrcamento(orcamento),
+                                icon: const Icon(Icons.edit),
+                                label: const Text('Editar'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () => visualizarPdf(orcamento),
+                                icon: const Icon(Icons.picture_as_pdf),
+                                label: const Text('Ver PDF'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () => compartilharPdf(orcamento),
+                                icon: const Icon(Icons.share),
+                                label: const Text('Compartilhar PDF'),
+                              ),
+                              FilledButton.tonalIcon(
+                                onPressed: () => compartilharTexto(orcamento),
+                                icon: const Icon(Icons.message),
+                                label: const Text('Compartilhar texto'),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => excluirOrcamento(orcamento.id),
+                                icon: const Icon(
+                                  Icons.delete,
+                                  color: Colors.red,
+                                ),
+                                label: const Text('Excluir'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppDrawerCriados extends StatelessWidget {
+  const _AppDrawerCriados();
+
+  @override
+  Widget build(BuildContext context) {
+    return Drawer(
+      backgroundColor: const Color(0xFF111827),
+      child: ListView(
+        children: [
+          const DrawerHeader(
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                'Menu',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.home),
+            title: const Text('Tela principal'),
+            onTap: () => Navigator.pushReplacementNamed(context, '/'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.description),
+            title: const Text('Orçamentos criados'),
+            onTap: () => Navigator.pop(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.search),
+            title: const Text('Pesquisar relatórios'),
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, '/pesquisa-relatorios'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.build),
+            title: const Text('Gerenciar tipos de serviço'),
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, '/gerenciar-servicos'),
+          ),
+        ],
+      ),
+    );
+  }
+}
