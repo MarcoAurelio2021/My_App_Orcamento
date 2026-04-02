@@ -9,6 +9,7 @@ class Orcamento {
   final DateTime data;
   final String observacoes;
   final String formaPagamento;
+  final double desconto;
   final List<ItemOrcamento> itens;
 
   Orcamento({
@@ -20,10 +21,16 @@ class Orcamento {
     required this.data,
     required this.observacoes,
     required this.formaPagamento,
+    required this.desconto,
     required this.itens,
   });
 
-  double get total => itens.fold(0, (soma, item) => soma + item.valor);
+  double get subtotal => itens.fold(0, (soma, item) => soma + item.valor);
+
+  double get total {
+    final resultado = subtotal - desconto;
+    return resultado < 0 ? 0 : resultado;
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -35,6 +42,7 @@ class Orcamento {
       'data': data.toIso8601String(),
       'observacoes': observacoes,
       'formaPagamento': formaPagamento,
+      'desconto': desconto,
       'itens': itens.map((e) => e.toMap()).toList(),
     };
   }
@@ -49,6 +57,7 @@ class Orcamento {
       data: DateTime.tryParse(map['data'] ?? '') ?? DateTime.now(),
       observacoes: map['observacoes'] ?? '',
       formaPagamento: map['formaPagamento'] ?? '',
+      desconto: (map['desconto'] ?? 0).toDouble(),
       itens: (map['itens'] as List<dynamic>? ?? [])
           .map((e) => ItemOrcamento.fromMap(Map<String, dynamic>.from(e)))
           .toList(),
@@ -64,6 +73,7 @@ class Orcamento {
     DateTime? data,
     String? observacoes,
     String? formaPagamento,
+    double? desconto,
     List<ItemOrcamento>? itens,
   }) {
     return Orcamento(
@@ -75,6 +85,7 @@ class Orcamento {
       data: data ?? this.data,
       observacoes: observacoes ?? this.observacoes,
       formaPagamento: formaPagamento ?? this.formaPagamento,
+      desconto: desconto ?? this.desconto,
       itens: itens ?? this.itens,
     );
   }

@@ -26,6 +26,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
   late TextEditingController tecnicoController;
   late TextEditingController observacoesController;
   late TextEditingController formaPagamentoController;
+  late TextEditingController descontoController;
   final tipoServicoController = TextEditingController();
   final valorUnitarioController = TextEditingController();
   final quantidadeController = TextEditingController(text: '1');
@@ -49,6 +50,11 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     formaPagamentoController = TextEditingController(
       text: widget.orcamento.formaPagamento,
     );
+    descontoController = TextEditingController(
+      text: widget.orcamento.desconto == 0
+          ? ''
+          : widget.orcamento.desconto.toStringAsFixed(2),
+    );
     dataSelecionada = widget.orcamento.data;
     itens = List<ItemOrcamento>.from(widget.orcamento.itens);
     catalogo = repository.carregarCatalogo();
@@ -63,6 +69,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     tecnicoController.dispose();
     observacoesController.dispose();
     formaPagamentoController.dispose();
+    descontoController.dispose();
     tipoServicoController.dispose();
     valorUnitarioController.dispose();
     quantidadeController.dispose();
@@ -107,6 +114,15 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
 
   String formatarMoeda(double valor) {
     return NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$').format(valor);
+  }
+
+  double get descontoAtual => parseDoubleOpcional(descontoController.text);
+
+  double get subtotalAtual => itens.fold(0, (soma, item) => soma + item.valor);
+
+  double get totalFinalAtual {
+    final resultado = subtotalAtual - descontoAtual;
+    return resultado < 0 ? 0 : resultado;
   }
 
   Future<void> selecionarData() async {
@@ -189,7 +205,74 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     quantidadeController.text = '1';
   }
 
-  Future<void> editarItem(int index) async {
+  Future<void> editarItemRapido(int index) async {
+    final item = itens[index];
+
+    final valorController = TextEditingController(
+      text: item.precoUnitario == 0
+          ? ''
+          : item.precoUnitario.toStringAsFixed(2),
+    );
+    final quantidadeDialogController = TextEditingController(
+      text: item.quantidade.toString(),
+    );
+
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1A1F29),
+          title: Text('Editar ${item.tipoServico}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: valorController,
+                autofocus: true,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Valor unitário',
+                  hintText: 'Opcional',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: quantidadeDialogController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Quantidade'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Salvar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmou == true) {
+      final novoValor = parseDoubleOpcional(valorController.text);
+      final novaQuantidade = parseIntOpcional(quantidadeDialogController.text);
+
+      setState(() {
+        itens[index] = item.copyWith(
+          precoUnitario: novoValor,
+          quantidade: novaQuantidade,
+        );
+      });
+    }
+  }
+
+  Future<void> editarItemCompleto(int index) async {
     final item = itens[index];
 
     final tipoController = TextEditingController(text: item.tipoServico);
@@ -199,7 +282,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
           : item.precoUnitario.toStringAsFixed(2),
     );
     final quantidadeDialogController = TextEditingController(
-      text: item.quantidade == 1 ? '' : item.quantidade.toString(),
+      text: item.quantidade.toString(),
     );
 
     final confirmou = await showDialog<bool>(
@@ -207,7 +290,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       builder: (context) {
         return AlertDialog(
           backgroundColor: const Color(0xFF1A1F29),
-          title: const Text('Editar item'),
+          title: const Text('Editar item completo'),
           content: SingleChildScrollView(
             child: Column(
               children: [
@@ -232,10 +315,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                 TextField(
                   controller: quantidadeDialogController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Quantidade',
-                    hintText: 'Opcional',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Quantidade'),
                 ),
               ],
             ),
@@ -307,6 +387,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       data: dataSelecionada,
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
+      desconto: descontoAtual,
       itens: List<ItemOrcamento>.from(itens),
     );
 
@@ -326,6 +407,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       data: dataSelecionada,
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
+      desconto: descontoAtual,
       itens: List<ItemOrcamento>.from(itens),
     );
 
@@ -350,6 +432,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       data: dataSelecionada,
       observacoes: observacoesController.text.trim(),
       formaPagamento: formaPagamentoController.text.trim(),
+      desconto: descontoAtual,
       itens: List<ItemOrcamento>.from(itens),
     );
 
@@ -370,8 +453,6 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       sugestoes = [];
     });
   }
-
-  double get totalAtual => itens.fold(0, (soma, item) => soma + item.valor);
 
   void mostrarMensagem(String texto) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
@@ -412,6 +493,16 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
           TextField(
             controller: formaPagamentoController,
             decoration: const InputDecoration(labelText: 'Forma de pagamento'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: descontoController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Desconto',
+              hintText: 'Opcional',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -480,7 +571,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
             const Text('Nenhum item adicionado ainda.')
           else
             SizedBox(
-              height: 300,
+              height: 320,
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: SingleChildScrollView(
@@ -518,7 +609,13 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                             Row(
                               children: [
                                 IconButton(
-                                  onPressed: () => editarItem(index),
+                                  tooltip: 'Editar preço/qtd',
+                                  onPressed: () => editarItemRapido(index),
+                                  icon: const Icon(Icons.tune),
+                                ),
+                                IconButton(
+                                  tooltip: 'Editar completo',
+                                  onPressed: () => editarItemCompleto(index),
                                   icon: const Icon(Icons.edit),
                                 ),
                                 IconButton(
@@ -541,19 +638,31 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
           const SizedBox(height: 12),
           Align(
             alignment: Alignment.centerRight,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF163A5F),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                'Total: ${formatarMoeda(totalAtual)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('Subtotal: ${formatarMoeda(subtotalAtual)}'),
+                const SizedBox(height: 4),
+                Text('Desconto: ${formatarMoeda(descontoAtual)}'),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF163A5F),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    'Total final: ${formatarMoeda(totalFinalAtual)}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
           const SizedBox(height: 16),

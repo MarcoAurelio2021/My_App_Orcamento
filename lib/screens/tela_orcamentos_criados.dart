@@ -131,6 +131,7 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
     buffer.writeln(
       'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
     );
+    buffer.writeln('Desconto: ${formatarMoeda(orcamento.desconto)}');
 
     if (orcamento.observacoes.trim().isNotEmpty) {
       buffer.writeln('Observações: ${orcamento.observacoes}');
@@ -145,7 +146,8 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
     }
 
     buffer.writeln();
-    buffer.writeln('Total: ${formatarMoeda(orcamento.total)}');
+    buffer.writeln('Subtotal: ${formatarMoeda(orcamento.subtotal)}');
+    buffer.writeln('Total final: ${formatarMoeda(orcamento.total)}');
 
     Share.share(buffer.toString());
   }
@@ -206,6 +208,9 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                           Text(
                             'Forma de pagamento: ${orcamento.formaPagamento.isEmpty ? "Não informada" : orcamento.formaPagamento}',
                           ),
+                          Text(
+                            'Desconto: ${formatarMoeda(orcamento.desconto)}',
+                          ),
                           if (orcamento.observacoes.trim().isNotEmpty)
                             Text('Observações: ${orcamento.observacoes}'),
                           const SizedBox(height: 12),
@@ -240,12 +245,23 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
                           const SizedBox(height: 8),
                           Align(
                             alignment: Alignment.centerRight,
-                            child: Text(
-                              'Total: ${formatarMoeda(orcamento.total)}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Subtotal: ${formatarMoeda(orcamento.subtotal)}',
+                                ),
+                                Text(
+                                  'Desconto: ${formatarMoeda(orcamento.desconto)}',
+                                ),
+                                Text(
+                                  'Total final: ${formatarMoeda(orcamento.total)}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 12),

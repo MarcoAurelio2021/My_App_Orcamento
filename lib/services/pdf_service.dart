@@ -82,9 +82,27 @@ class PdfService {
           ],
           pw.Align(
             alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              'Total: ${moeda(orcamento.total)}',
-              style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Text(
+                  'Subtotal: ${moeda(orcamento.subtotal)}',
+                  style: const pw.TextStyle(fontSize: 12),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  'Desconto: ${moeda(orcamento.desconto)}',
+                  style: const pw.TextStyle(fontSize: 12),
+                ),
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  'Total final: ${moeda(orcamento.total)}',
+                  style: pw.TextStyle(
+                    fontSize: 16,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
