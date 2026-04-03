@@ -153,6 +153,12 @@ class _AppDrawerPesquisa extends StatelessWidget {
             onTap: () =>
                 Navigator.pushReplacementNamed(context, '/gerenciar-servicos'),
           ),
+          ListTile(
+            leading: const Icon(Icons.business),
+            title: const Text('Dados da empresa'),
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, '/dados-empresa'),
+          ),
         ],
       ),
     );

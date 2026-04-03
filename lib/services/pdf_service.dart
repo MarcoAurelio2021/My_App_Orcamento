@@ -6,30 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
-import '../models/orcamento.dart';
-
-class EmpresaPdfConfig {
-  final String nomeEmpresa;
-  final String cnpj;
-  final String? telefone;
-  final String? email;
-  final String? endereco;
-
-  const EmpresaPdfConfig({
-    required this.nomeEmpresa,
-    required this.cnpj,
-    this.telefone,
-    this.email,
-    this.endereco,
-  });
-
-  bool get temAlgumDado =>
-      nomeEmpresa.trim().isNotEmpty ||
-      cnpj.trim().isNotEmpty ||
-      (telefone?.trim().isNotEmpty ?? false) ||
-      (email?.trim().isNotEmpty ?? false) ||
-      (endereco?.trim().isNotEmpty ?? false);
-}
+import '../../models/dados_empresa.dart';
+import '../../models/orcamento.dart';
 
 class PdfService {
   static String moeda(double valor) {
@@ -82,7 +60,7 @@ class PdfService {
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Container(
+          pw.SizedBox(
             width: 110,
             child: pw.Text(
               label,
@@ -128,7 +106,7 @@ class PdfService {
   static Future<Uint8List> gerarPdf(
     Orcamento orcamento, {
     bool mostrarDadosEmpresa = false,
-    EmpresaPdfConfig? empresa,
+    DadosEmpresa? dadosEmpresa,
   }) async {
     final doc = pw.Document();
 
@@ -136,8 +114,8 @@ class PdfService {
     final descontoCalculado = orcamento.descontoCalculado;
     final total = orcamento.total;
 
-    final mostrarBlocoEmpresa =
-        mostrarDadosEmpresa && empresa != null && empresa.temAlgumDado;
+    final empresa = dadosEmpresa ?? const DadosEmpresa();
+    final mostrarBlocoEmpresa = mostrarDadosEmpresa && empresa.temAlgumDado;
 
     doc.addPage(
       pw.MultiPage(
@@ -200,9 +178,7 @@ class PdfService {
                 ],
               ),
             ),
-
             pw.SizedBox(height: 16),
-
             if (mostrarBlocoEmpresa) ...[
               _card(
                 backgroundColor: PdfColors.blueGrey50,
@@ -211,17 +187,16 @@ class PdfService {
                   _tituloSecao('DADOS DA EMPRESA'),
                   _linhaInfo('Empresa', _textoOuPadrao(empresa.nomeEmpresa)),
                   _linhaInfo('CNPJ', _textoOuPadrao(empresa.cnpj)),
-                  if ((empresa.telefone ?? '').trim().isNotEmpty)
-                    _linhaInfo('Telefone', empresa.telefone!.trim()),
-                  if ((empresa.email ?? '').trim().isNotEmpty)
-                    _linhaInfo('E-mail', empresa.email!.trim()),
-                  if ((empresa.endereco ?? '').trim().isNotEmpty)
-                    _linhaInfo('Endereço', empresa.endereco!.trim()),
+                  if (empresa.telefone.trim().isNotEmpty)
+                    _linhaInfo('Telefone', empresa.telefone.trim()),
+                  if (empresa.email.trim().isNotEmpty)
+                    _linhaInfo('E-mail', empresa.email.trim()),
+                  if (empresa.endereco.trim().isNotEmpty)
+                    _linhaInfo('Endereço', empresa.endereco.trim()),
                 ],
               ),
               pw.SizedBox(height: 14),
             ],
-
             _card(
               children: [
                 _tituloSecao('DADOS DO CLIENTE'),
@@ -234,9 +209,7 @@ class PdfService {
                 ),
               ],
             ),
-
             pw.SizedBox(height: 14),
-
             _card(
               children: [
                 _tituloSecao('ITENS DO ORÇAMENTO'),
@@ -287,7 +260,6 @@ class PdfService {
                 ),
               ],
             ),
-
             if (orcamento.observacoes.trim().isNotEmpty) ...[
               pw.SizedBox(height: 14),
               _card(
@@ -303,9 +275,7 @@ class PdfService {
                 ],
               ),
             ],
-
             pw.SizedBox(height: 16),
-
             pw.Align(
               alignment: pw.Alignment.centerRight,
               child: pw.Container(
@@ -345,9 +315,12 @@ class PdfService {
                           'Desconto',
                           style: const pw.TextStyle(fontSize: 10),
                         ),
-                        pw.Text(
-                          '${moeda(descontoCalculado)} (${_formatarDescontoResumo(orcamento)})',
-                          style: const pw.TextStyle(fontSize: 10),
+                        pw.Expanded(
+                          child: pw.Text(
+                            '${moeda(descontoCalculado)} (${_formatarDescontoResumo(orcamento)})',
+                            textAlign: pw.TextAlign.right,
+                            style: const pw.TextStyle(fontSize: 10),
+                          ),
                         ),
                       ],
                     ),
@@ -391,12 +364,12 @@ class PdfService {
   static Future<File> salvarPdfNoDispositivo(
     Orcamento orcamento, {
     bool mostrarDadosEmpresa = false,
-    EmpresaPdfConfig? empresa,
+    DadosEmpresa? dadosEmpresa,
   }) async {
     final bytes = await gerarPdf(
       orcamento,
       mostrarDadosEmpresa: mostrarDadosEmpresa,
-      empresa: empresa,
+      dadosEmpresa: dadosEmpresa,
     );
 
     final dir = await getApplicationDocumentsDirectory();

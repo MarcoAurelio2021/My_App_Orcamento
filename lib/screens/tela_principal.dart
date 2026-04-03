@@ -1162,6 +1162,14 @@ class _AppDrawer extends StatelessWidget {
               Navigator.pushReplacementNamed(context, '/gerenciar-servicos');
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.business),
+            title: const Text('Dados da empresa'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.pushReplacementNamed(context, '/dados-empresa');
+            },
+          ),
         ],
       ),
     );

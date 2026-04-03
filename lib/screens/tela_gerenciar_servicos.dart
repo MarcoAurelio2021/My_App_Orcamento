@@ -321,6 +321,12 @@ class _AppDrawerServicos extends StatelessWidget {
             title: const Text('Gerenciar tipos de serviço'),
             onTap: () => Navigator.pop(context),
           ),
+          ListTile(
+            leading: const Icon(Icons.business),
+            title: const Text('Dados da empresa'),
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, '/dados-empresa'),
+          ),
         ],
       ),
     );

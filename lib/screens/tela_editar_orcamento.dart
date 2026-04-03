@@ -602,20 +602,32 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
     );
   }
 
-  Future<void> visualizarPdf() async {
-    final orcamentoAtual = widget.orcamento.copyWith(
-      nomeCliente: nomeClienteController.text.trim(),
-      endereco: enderecoController.text.trim(),
-      tecnico: tecnicoController.text.trim(),
-      data: dataSelecionada,
-      observacoes: observacoesController.text.trim(),
-      formaPagamento: formaPagamentoController.text.trim(),
-      desconto: descontoAtual,
-      descontoTipo: tipoDescontoSelecionado,
-      itens: itens.map((item) => item.copyWith()).toList(),
-    );
+  Orcamento get _orcamentoAtual => widget.orcamento.copyWith(
+    nomeCliente: nomeClienteController.text.trim(),
+    endereco: enderecoController.text.trim(),
+    tecnico: tecnicoController.text.trim(),
+    data: dataSelecionada,
+    observacoes: observacoesController.text.trim(),
+    formaPagamento: formaPagamentoController.text.trim(),
+    desconto: descontoAtual,
+    descontoTipo: tipoDescontoSelecionado,
+    itens: itens.map((item) => item.copyWith()).toList(),
+  );
 
-    final bytes = await PdfService.gerarPdf(orcamentoAtual);
+  Future<void> _abrirPreviewPdf(bool mostrarDadosEmpresa) async {
+    final orcamentoAtual = _orcamentoAtual;
+    final dadosEmpresa = repository.carregarDadosEmpresa();
+
+    if (mostrarDadosEmpresa && !dadosEmpresa.temAlgumDado) {
+      mostrarMensagem('Cadastre os dados da empresa para usar essa opção.');
+      return;
+    }
+
+    final bytes = await PdfService.gerarPdf(
+      orcamentoAtual,
+      mostrarDadosEmpresa: mostrarDadosEmpresa,
+      dadosEmpresa: dadosEmpresa,
+    );
 
     if (!mounted) return;
 
@@ -623,31 +635,135 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       MaterialPageRoute(
         builder: (_) => TelaPreviewPdf(
           bytes: bytes,
-          titulo: 'Orçamento ${orcamentoAtual.nomeCliente}',
+          titulo: mostrarDadosEmpresa
+              ? 'PDF com dados da empresa'
+              : 'PDF sem dados da empresa',
         ),
       ),
     );
   }
 
-  Future<void> compartilharPdf() async {
-    final orcamentoAtual = widget.orcamento.copyWith(
-      nomeCliente: nomeClienteController.text.trim(),
-      endereco: enderecoController.text.trim(),
-      tecnico: tecnicoController.text.trim(),
-      data: dataSelecionada,
-      observacoes: observacoesController.text.trim(),
-      formaPagamento: formaPagamentoController.text.trim(),
-      desconto: descontoAtual,
-      descontoTipo: tipoDescontoSelecionado,
-      itens: itens.map((item) => item.copyWith()).toList(),
-    );
+  Future<void> _compartilharPdf(bool mostrarDadosEmpresa) async {
+    final orcamentoAtual = _orcamentoAtual;
+    final dadosEmpresa = repository.carregarDadosEmpresa();
 
-    final arquivo = await PdfService.salvarPdfNoDispositivo(orcamentoAtual);
+    if (mostrarDadosEmpresa && !dadosEmpresa.temAlgumDado) {
+      mostrarMensagem('Cadastre os dados da empresa para usar essa opção.');
+      return;
+    }
+
+    final arquivo = await PdfService.salvarPdfNoDispositivo(
+      orcamentoAtual,
+      mostrarDadosEmpresa: mostrarDadosEmpresa,
+      dadosEmpresa: dadosEmpresa,
+    );
 
     await Share.shareXFiles(
       [XFile(arquivo.path)],
-      text: 'Segue o orçamento em PDF.',
+      text: mostrarDadosEmpresa
+          ? 'Segue o orçamento em PDF com os dados da empresa.'
+          : 'Segue o orçamento em PDF.',
       subject: 'Orçamento ${orcamentoAtual.nomeCliente}',
+    );
+  }
+
+  Future<void> _mostrarOpcoesVisualizarPdf() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1F29),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Ver PDF',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _abrirPreviewPdf(false);
+                    },
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text('Sem dados da empresa'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _abrirPreviewPdf(true);
+                    },
+                    icon: const Icon(Icons.business),
+                    label: const Text('Com dados da empresa'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _mostrarOpcoesCompartilharPdf() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1F29),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Compartilhar PDF',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _compartilharPdf(false);
+                    },
+                    icon: const Icon(Icons.share),
+                    label: const Text('Sem dados da empresa'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _compartilharPdf(true);
+                    },
+                    icon: const Icon(Icons.business),
+                    label: const Text('Com dados da empresa'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -936,12 +1052,12 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                 label: const Text('Salvar edição'),
               ),
               FilledButton.tonalIcon(
-                onPressed: visualizarPdf,
+                onPressed: _mostrarOpcoesVisualizarPdf,
                 icon: const Icon(Icons.picture_as_pdf),
                 label: const Text('Ver PDF'),
               ),
               FilledButton.tonalIcon(
-                onPressed: compartilharPdf,
+                onPressed: _mostrarOpcoesCompartilharPdf,
                 icon: const Icon(Icons.share),
                 label: const Text('Compartilhar PDF'),
               ),

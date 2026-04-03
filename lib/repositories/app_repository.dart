@@ -1,7 +1,7 @@
 import 'dart:convert';
-
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../models/dados_empresa.dart';
 import '../models/orcamento.dart';
 import '../models/servico_catalogo.dart';
 
@@ -11,6 +11,7 @@ class AppBoxKeys {
   static const String catalogo = 'catalogo';
   static const String tecnicoPadrao = 'tecnico_padrao';
   static const String proximoNumeroOrcamento = 'proximo_numero_orcamento';
+  static const String dadosEmpresa = 'dados_empresa';
 }
 
 class AppRepository {
@@ -90,5 +91,17 @@ class AppRepository {
 
   Future<void> salvarTecnicoPadrao(String nome) async {
     await _box.put(AppBoxKeys.tecnicoPadrao, nome);
+  }
+
+  DadosEmpresa carregarDadosEmpresa() {
+    final raw = _box.get(AppBoxKeys.dadosEmpresa);
+    if (raw is String && raw.isNotEmpty) {
+      return DadosEmpresa.fromMap(Map<String, dynamic>.from(jsonDecode(raw)));
+    }
+    return const DadosEmpresa();
+  }
+
+  Future<void> salvarDadosEmpresa(DadosEmpresa dados) async {
+    await _box.put(AppBoxKeys.dadosEmpresa, jsonEncode(dados.toMap()));
   }
 }

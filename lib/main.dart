@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import 'screens/tela_dados_empresa.dart';
 import 'screens/tela_gerenciar_servicos.dart';
 import 'screens/tela_orcamentos_criados.dart';
 import 'screens/tela_pesquisa_relatorios.dart';
@@ -112,6 +113,7 @@ class MeuAppOrcamento extends StatelessWidget {
         '/orcamentos-criados': (context) => const TelaOrcamentosCriados(),
         '/pesquisa-relatorios': (context) => const TelaPesquisaRelatorios(),
         '/gerenciar-servicos': (context) => const TelaGerenciarServicos(),
+        '/dados-empresa': (context) => const TelaDadosEmpresa(),
       },
     );
   }

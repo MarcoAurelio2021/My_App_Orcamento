@@ -111,27 +111,167 @@ class _TelaOrcamentosCriadosState extends State<TelaOrcamentosCriados> {
     ).showSnackBar(const SnackBar(content: Text('Orçamento excluído.')));
   }
 
-  Future<void> visualizarPdf(Orcamento orcamento) async {
-    final bytes = await PdfService.gerarPdf(orcamento);
+  Future<void> _abrirPreviewPdf(
+    Orcamento orcamento,
+    bool mostrarDadosEmpresa,
+  ) async {
+    final dadosEmpresa = repository.carregarDadosEmpresa();
+
+    if (mostrarDadosEmpresa && !dadosEmpresa.temAlgumDado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cadastre os dados da empresa para usar essa opção.'),
+        ),
+      );
+      return;
+    }
+
+    final bytes = await PdfService.gerarPdf(
+      orcamento,
+      mostrarDadosEmpresa: mostrarDadosEmpresa,
+      dadosEmpresa: dadosEmpresa,
+    );
 
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => TelaPreviewPdf(
           bytes: bytes,
-          titulo: 'Orçamento ${orcamento.nomeCliente}',
+          titulo: mostrarDadosEmpresa
+              ? 'PDF com dados da empresa'
+              : 'PDF sem dados da empresa',
         ),
       ),
     );
   }
 
-  Future<void> compartilharPdf(Orcamento orcamento) async {
-    final arquivo = await PdfService.salvarPdfNoDispositivo(orcamento);
+  Future<void> _compartilharPdf(
+    Orcamento orcamento,
+    bool mostrarDadosEmpresa,
+  ) async {
+    final dadosEmpresa = repository.carregarDadosEmpresa();
+
+    if (mostrarDadosEmpresa && !dadosEmpresa.temAlgumDado) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cadastre os dados da empresa para usar essa opção.'),
+        ),
+      );
+      return;
+    }
+
+    final arquivo = await PdfService.salvarPdfNoDispositivo(
+      orcamento,
+      mostrarDadosEmpresa: mostrarDadosEmpresa,
+      dadosEmpresa: dadosEmpresa,
+    );
 
     await Share.shareXFiles(
       [XFile(arquivo.path)],
-      text: 'Segue o orçamento em PDF.',
+      text: mostrarDadosEmpresa
+          ? 'Segue o orçamento em PDF com os dados da empresa.'
+          : 'Segue o orçamento em PDF.',
       subject: 'Orçamento ${orcamento.nomeCliente}',
+    );
+  }
+
+  Future<void> visualizarPdf(Orcamento orcamento) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1F29),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Ver PDF',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _abrirPreviewPdf(orcamento, false);
+                    },
+                    icon: const Icon(Icons.picture_as_pdf),
+                    label: const Text('Sem dados da empresa'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _abrirPreviewPdf(orcamento, true);
+                    },
+                    icon: const Icon(Icons.business),
+                    label: const Text('Com dados da empresa'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> compartilharPdf(Orcamento orcamento) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A1F29),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Compartilhar PDF',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _compartilharPdf(orcamento, false);
+                    },
+                    icon: const Icon(Icons.share),
+                    label: const Text('Sem dados da empresa'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _compartilharPdf(orcamento, true);
+                    },
+                    icon: const Icon(Icons.business),
+                    label: const Text('Com dados da empresa'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -374,6 +514,12 @@ class _AppDrawerCriados extends StatelessWidget {
             title: const Text('Gerenciar tipos de serviço'),
             onTap: () =>
                 Navigator.pushReplacementNamed(context, '/gerenciar-servicos'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.business),
+            title: const Text('Dados da empresa'),
+            onTap: () =>
+                Navigator.pushReplacementNamed(context, '/dados-empresa'),
           ),
         ],
       ),
