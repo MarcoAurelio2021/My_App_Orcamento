@@ -106,7 +106,7 @@ class _TelaGerenciarServicosState extends State<TelaGerenciarServicos> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: const Text('Excluir serviço'),
           content: Text('Deseja excluir "${servico.tipoServico}"?'),
           actions: [
@@ -287,7 +287,7 @@ class _AppDrawerServicos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: const Color(0xFFF5F7FF),
       child: ListView(
         children: [
           const DrawerHeader(

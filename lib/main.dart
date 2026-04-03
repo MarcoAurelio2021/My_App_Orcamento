@@ -31,47 +31,47 @@ class MeuAppOrcamento extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: ThemeData(
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         useMaterial3: true,
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF163A5F),
-          secondary: Color(0xFF3E5870),
-          surface: Color(0xFF1A1F29),
+        colorScheme: const ColorScheme.light(
+          primary: Color(0xFF4F46E5),
+          secondary: Color(0xFFF97316),
+          surface: Color(0xFFFFFFFF),
         ),
-        scaffoldBackgroundColor: const Color(0xFF0F1720),
+        scaffoldBackgroundColor: const Color(0xFFEFF4FF),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF111827),
+          backgroundColor: Color(0xFF4F46E5),
           foregroundColor: Colors.white,
           centerTitle: true,
         ),
         cardTheme: CardThemeData(
-          color: const Color(0xFF1A1F29),
+          color: const Color(0xFFFFFFFF),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: Color(0xFF2B3545)),
+            side: const BorderSide(color: Color(0xFFD6DEFF)),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF1F2937),
-          labelStyle: const TextStyle(color: Color(0xFFB8C1CC)),
-          hintStyle: const TextStyle(color: Color(0xFF7D8794)),
+          fillColor: const Color(0xFFF8FAFF),
+          labelStyle: const TextStyle(color: Color(0xFF475569)),
+          hintStyle: const TextStyle(color: Color(0xFF94A3B8)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF334155)),
+            borderSide: const BorderSide(color: Color(0xFFC7D2FE)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF334155)),
+            borderSide: const BorderSide(color: Color(0xFFC7D2FE)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF163A5F), width: 1.5),
+            borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
           ),
           disabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF334155)),
+            borderSide: const BorderSide(color: Color(0xFFC7D2FE)),
           ),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -80,7 +80,7 @@ class MeuAppOrcamento extends StatelessWidget {
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF163A5F),
+            backgroundColor: const Color(0xFFF97316),
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             shape: RoundedRectangleBorder(
@@ -90,8 +90,8 @@ class MeuAppOrcamento extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFF475569)),
+            foregroundColor: const Color(0xFF4F46E5),
+            side: const BorderSide(color: Color(0xFF4F46E5)),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
@@ -99,7 +99,7 @@ class MeuAppOrcamento extends StatelessWidget {
           ),
         ),
         snackBarTheme: SnackBarThemeData(
-          backgroundColor: const Color(0xFF163A5F),
+          backgroundColor: const Color(0xFF4F46E5),
           contentTextStyle: const TextStyle(color: Colors.white),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),

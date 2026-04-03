@@ -354,7 +354,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: Text('Editar ${item.tipoServico}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -434,7 +434,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: const Text('Editar item completo'),
           content: StatefulBuilder(
             builder: (context, setStateDialog) {
@@ -670,7 +670,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
   Future<void> _mostrarOpcoesVisualizarPdf() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1F29),
+      backgroundColor: const Color(0xFFFFFFFF),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -720,7 +720,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
   Future<void> _mostrarOpcoesCompartilharPdf() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF1A1F29),
+      backgroundColor: const Color(0xFFFFFFFF),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -875,9 +875,9 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
             const SizedBox(height: 8),
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF111827),
+                color: const Color(0xFFF5F7FF),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF2B3545)),
+                border: Border.all(color: const Color(0xFFD6DEFF)),
               ),
               child: Column(
                 children: sugestoes.map((servico) {
@@ -1027,7 +1027,7 @@ class _TelaEditarOrcamentoState extends State<TelaEditarOrcamento> {
                     vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF163A5F),
+                    color: const Color(0xFFFDE68A),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(

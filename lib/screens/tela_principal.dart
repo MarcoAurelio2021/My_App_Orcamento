@@ -368,7 +368,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: Text('Editar ${item.tipoServico}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -447,7 +447,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: const Text('Editar item completo'),
           content: StatefulBuilder(
             builder: (context, setStateDialog) {
@@ -610,7 +610,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          backgroundColor: const Color(0xFF1A1F29),
+          backgroundColor: const Color(0xFFFFFFFF),
           title: const Text('Cancelar orçamento'),
           content: const Text(
             'Deseja realmente cancelar o orçamento em andamento? Os dados não salvos serão perdidos.',
@@ -820,7 +820,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF163A5F),
+                        color: const Color(0xFFC7D2FE),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Text(
@@ -853,9 +853,9 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                     const SizedBox(height: 8),
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
+                        color: const Color(0xFFF5F7FF),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF2B3545)),
+                        border: Border.all(color: const Color(0xFFD6DEFF)),
                       ),
                       child: Column(
                         children: sugestoes.map((servico) {
@@ -1022,7 +1022,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
                             vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF163A5F),
+                            color: const Color(0xFFFDE68A),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
@@ -1106,7 +1106,7 @@ class _TelaPrincipalState extends State<TelaPrincipal> {
       style: const TextStyle(
         fontSize: 24,
         fontWeight: FontWeight.w700,
-        color: Colors.white,
+        color: Color(0xFF1E293B),
       ),
     );
   }
@@ -1118,7 +1118,7 @@ class _AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: const Color(0xFFF5F7FF),
       child: ListView(
         children: [
           const DrawerHeader(

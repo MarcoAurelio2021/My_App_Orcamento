@@ -119,7 +119,7 @@ class _AppDrawerPesquisa extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Drawer(
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: const Color(0xFFF5F7FF),
       child: ListView(
         children: [
           const DrawerHeader(
